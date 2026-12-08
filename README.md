@@ -118,6 +118,7 @@ All handlers check `_allowed()` before acting. They call into `mdb_reader` or `z
 | `cmd_device` | `/device` | Admin-only inline device panel. Shows live ping status for each configured device and lets admins add, edit, remove, or rename devices directly in `config.ini`. |
 | `cmd_devices` | `/devices` | Pings all configured ZKTeco devices and reports online status, user count, and device clock. |
 | `cmd_clocksync` | `/clocksync` | Sets the clock on every device to the current system time. |
+| `cmd_setdevicetime` | `/setdevicetime <ip or name> <YYYY-MM-DD HH:MM:SS>` | Sets the clock on a single device to an arbitrary date/time (including backwards), useful for testing. |
 | `cmd_reboot` | `/reboot <ip or name>` | Reboots a single device (lookup by IP or human-readable name). |
 | `cmd_usersync` | `/usersync` | Collects users from all online devices and pushes any missing users to each device. |
 | `cmd_adduser` | `/adduser <badge> <full name>` | Creates a new user record on every device. Biometric enrollment must be done physically. |
@@ -637,6 +638,7 @@ Summary status values:
 | `/devices` | Status of all ZKTeco devices (online/offline, user count, clock) |
 | `/devicestatus` | Device health monitor: ping + latest MDB SENSORID punch age per configured device, with inline refresh button |
 | `/clocksync` | Sync all device clocks to current system time |
+| `/setdevicetime <ip or name> <YYYY-MM-DD HH:MM:SS>` | Set a single device's clock to any date/time (e.g. backwards, for testing) |
 | `/reboot <ip or name>` | Reboot a single device |
 | `/usersync` | Sync users across all devices (push missing users to each device) |
 | `/adduser <badge> <full name>` | Add a new user to all devices |
