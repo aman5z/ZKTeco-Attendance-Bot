@@ -170,6 +170,34 @@ def sync_clocks() -> list:
         results.append(r)
     return results
 
+
+def set_device_time(ip: str, new_time: datetime) -> dict:
+    """
+    Set the clock on a single device by IP or name to an arbitrary datetime
+    (can be in the past, e.g. to test late/early logic).
+    """
+    d = get_device_by_ip(ip)
+    if not d:
+        # Try by name
+        d = get_device_by_name(ip)
+    if not d:
+        return {'ok': False, 'error': f'Device not found: {ip}'}
+    conn = None
+    try:
+        conn, zk = _connect(d)
+        conn.set_time(new_time)
+        return {'ok': True, 'name': d['name'], 'ip': d['ip'],
+                'time_set': new_time.strftime('%Y-%m-%d %H:%M:%S')}
+    except Exception as e:
+        return {'ok': False, 'name': d.get('name', ip), 'ip': d.get('ip', ip), 'error': str(e)}
+    finally:
+        if conn:
+            try:
+                conn.enable_device()
+                conn.disconnect()
+            except Exception:
+                pass
+
 # ─── Reboot ───────────────────────────────────────────────────────────────────
 
 def reboot_all() -> list:

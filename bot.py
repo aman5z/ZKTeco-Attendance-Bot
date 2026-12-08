@@ -492,6 +492,7 @@ async def cmd_help(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         "/device — device admin panel (status/add/edit/remove/rename)\n"
         "/devices — all device status\n"
         "/clocksync — sync all device clocks\n"
+        "/setdevicetime &lt;ip or name&gt; &lt;YYYY-MM-DD HH:MM:SS&gt; — set one device's clock (e.g. backwards for testing)\n"
         "/reboot &lt;ip or name&gt; | all — reboot a device or all\n"
         "/usersync — sync users across devices\n"
         "/adduser &lt;badge&gt; &lt;name&gt; — add user to all devices\n"
@@ -4423,6 +4424,39 @@ async def cmd_clocksync(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         await update.message.reply_text(f'❌ {e}')
 
+async def cmd_setdevicetime(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """Usage: /setdevicetime <ip or device name> <YYYY-MM-DD HH:MM:SS>"""
+    if not _allowed(update):
+        return await _deny(update)
+    if len(ctx.args) < 3:
+        await update.message.reply_text(
+            'Usage: /setdevicetime &lt;ip or name&gt; &lt;YYYY-MM-DD HH:MM:SS&gt;\n'
+            'Example: /setdevicetime 10.20.141.23 2026-12-01 09:00:00\n'
+            'Example: /setdevicetime Boys 1 2026-12-01 09:00:00\n\n'
+            'ℹ️ Use /clocksync afterwards to re-sync this device back to the '
+            'current time.', parse_mode=ParseMode.HTML)
+        return
+    *target_parts, date_str, time_str = ctx.args
+    target = ' '.join(target_parts).strip()
+    try:
+        new_time = datetime.strptime(f'{date_str} {time_str}', '%Y-%m-%d %H:%M:%S')
+    except ValueError:
+        await update.message.reply_text(
+            '❌ Invalid date/time. Use format: YYYY-MM-DD HH:MM:SS')
+        return
+    await update.message.reply_text(
+        f'⏳ Setting {target} time to {new_time.strftime("%Y-%m-%d %H:%M:%S")}...')
+    try:
+        result = zk_devices.set_device_time(target, new_time)
+        if result['ok']:
+            await update.message.reply_text(
+                f"✅ {result['name']} ({result['ip']}) time set to {result['time_set']}")
+        else:
+            await update.message.reply_text(
+                f"❌ Failed: {result.get('error','Unknown error')}")
+    except Exception as e:
+        await update.message.reply_text(f'❌ {e}')
+
 async def cmd_reboot(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     """Usage: /reboot <ip or device name> | /reboot all"""
     if not _allowed(update):
@@ -5454,6 +5488,7 @@ def main():
         ('device',      cmd_device),
         ('devices',     cmd_devices),
         ('clocksync',   cmd_clocksync),
+        ('setdevicetime', cmd_setdevicetime),
         ('reboot',      cmd_reboot),
         ('usersync',    cmd_usersync),
         ('adduser',     cmd_adduser),
