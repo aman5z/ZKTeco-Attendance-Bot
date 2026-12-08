@@ -493,6 +493,8 @@ async def cmd_help(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         "/devices — all device status\n"
         "/clocksync — sync all device clocks\n"
         "/setdevicetime &lt;ip or name&gt; &lt;YYYY-MM-DD HH:MM:SS&gt; — set one device's clock (e.g. backwards for testing)\n"
+        "/settime &lt;ip or name&gt; &lt;HH:MM:SS&gt; — set one device's time only (date unchanged)\n"
+        "/setdate &lt;ip or name&gt; &lt;DD-MM-YYYY&gt; — set one device's date only (time unchanged)\n"
         "/reboot &lt;ip or name&gt; | all — reboot a device or all\n"
         "/usersync — sync users across devices\n"
         "/adduser &lt;badge&gt; &lt;name&gt; — add user to all devices\n"
@@ -4457,6 +4459,70 @@ async def cmd_setdevicetime(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         await update.message.reply_text(f'❌ {e}')
 
+async def cmd_settime(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """Usage: /settime <ip or device name> <HH:MM:SS>"""
+    if not _allowed(update):
+        return await _deny(update)
+    if len(ctx.args) < 2:
+        await update.message.reply_text(
+            'Usage: /settime &lt;ip or name&gt; &lt;HH:MM:SS&gt;\n'
+            'Example: /settime 10.20.141.23 12:02:02\n'
+            'Example: /settime Boys 1 12:02:02\n\n'
+            'ℹ️ Device\'s date is left unchanged. Use /clocksync afterwards '
+            'to re-sync this device back to the current time.', parse_mode=ParseMode.HTML)
+        return
+    *target_parts, time_str = ctx.args
+    target = ' '.join(target_parts).strip()
+    try:
+        new_time = datetime.strptime(time_str, '%H:%M:%S').time()
+    except ValueError:
+        await update.message.reply_text(
+            '❌ Invalid time. Use format: HH:MM:SS (24h)')
+        return
+    await update.message.reply_text(f'⏳ Setting {target} time to {time_str}...')
+    try:
+        result = zk_devices.set_device_clock_part(target, new_time=new_time)
+        if result['ok']:
+            await update.message.reply_text(
+                f"✅ {result['name']} ({result['ip']}) time set to {result['time_set']}")
+        else:
+            await update.message.reply_text(
+                f"❌ Failed: {result.get('error','Unknown error')}")
+    except Exception as e:
+        await update.message.reply_text(f'❌ {e}')
+
+async def cmd_setdate(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """Usage: /setdate <ip or device name> <DD-MM-YYYY>"""
+    if not _allowed(update):
+        return await _deny(update)
+    if len(ctx.args) < 2:
+        await update.message.reply_text(
+            'Usage: /setdate &lt;ip or name&gt; &lt;DD-MM-YYYY&gt;\n'
+            'Example: /setdate 10.20.141.23 12-12-2026\n'
+            'Example: /setdate Boys 1 12-12-2026\n\n'
+            'ℹ️ Device\'s time is left unchanged. Use /clocksync afterwards '
+            'to re-sync this device back to the current date.', parse_mode=ParseMode.HTML)
+        return
+    *target_parts, date_str = ctx.args
+    target = ' '.join(target_parts).strip()
+    try:
+        new_date = datetime.strptime(date_str, '%d-%m-%Y').date()
+    except ValueError:
+        await update.message.reply_text(
+            '❌ Invalid date. Use format: DD-MM-YYYY')
+        return
+    await update.message.reply_text(f'⏳ Setting {target} date to {date_str}...')
+    try:
+        result = zk_devices.set_device_clock_part(target, new_date=new_date)
+        if result['ok']:
+            await update.message.reply_text(
+                f"✅ {result['name']} ({result['ip']}) time set to {result['time_set']}")
+        else:
+            await update.message.reply_text(
+                f"❌ Failed: {result.get('error','Unknown error')}")
+    except Exception as e:
+        await update.message.reply_text(f'❌ {e}')
+
 async def cmd_reboot(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     """Usage: /reboot <ip or device name> | /reboot all"""
     if not _allowed(update):
@@ -5489,6 +5555,8 @@ def main():
         ('devices',     cmd_devices),
         ('clocksync',   cmd_clocksync),
         ('setdevicetime', cmd_setdevicetime),
+        ('settime',     cmd_settime),
+        ('setdate',     cmd_setdate),
         ('reboot',      cmd_reboot),
         ('usersync',    cmd_usersync),
         ('adduser',     cmd_adduser),

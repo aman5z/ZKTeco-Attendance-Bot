@@ -7,7 +7,7 @@ Reboot, clock sync, user sync, add user, device status, unknown UIDs.
 import logging
 import platform
 import subprocess
-from datetime import datetime
+from datetime import date as date_type, datetime, time as time_type
 from typing import Optional
 from zk import ZK
 from zk.exception import ZKErrorResponse, ZKNetworkError
@@ -188,6 +188,40 @@ def set_device_time(ip: str, new_time: datetime) -> dict:
         conn.set_time(new_time)
         return {'ok': True, 'name': d['name'], 'ip': d['ip'],
                 'time_set': new_time.strftime('%Y-%m-%d %H:%M:%S')}
+    except Exception as e:
+        return {'ok': False, 'name': d.get('name', ip), 'ip': d.get('ip', ip), 'error': str(e)}
+    finally:
+        if conn:
+            try:
+                conn.enable_device()
+                conn.disconnect()
+            except Exception:
+                pass
+
+
+def set_device_clock_part(ip: str, new_date: Optional[date_type] = None,
+                           new_time: Optional[time_type] = None) -> dict:
+    """
+    Update only the date or only the time portion of a single device's clock,
+    preserving the other portion read live from the device itself.
+    """
+    d = get_device_by_ip(ip)
+    if not d:
+        # Try by name
+        d = get_device_by_name(ip)
+    if not d:
+        return {'ok': False, 'error': f'Device not found: {ip}'}
+    conn = None
+    try:
+        conn, zk = _connect(d)
+        current = conn.get_time()
+        new_dt = datetime.combine(
+            new_date if new_date is not None else current.date(),
+            new_time if new_time is not None else current.time(),
+        )
+        conn.set_time(new_dt)
+        return {'ok': True, 'name': d['name'], 'ip': d['ip'],
+                'time_set': new_dt.strftime('%Y-%m-%d %H:%M:%S')}
     except Exception as e:
         return {'ok': False, 'name': d.get('name', ip), 'ip': d.get('ip', ip), 'error': str(e)}
     finally:
